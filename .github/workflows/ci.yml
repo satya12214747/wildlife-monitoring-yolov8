@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  smoke-test:
+    name: Inference smoke test (CPU)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install system libraries for OpenCV
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgl1 libglib2.0-0
+
+      - name: Install CPU-only PyTorch and dependencies
+        run: |
+          pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements.txt
+
+      - name: Compile all Python files
+        run: python -m compileall -q final_demo.py prototypes
+
+      - name: Check the trained model's classes
+        run: |
+          python - <<'PY'
+          from ultralytics import YOLO
+          names = list(YOLO("weights/best.pt").names.values())
+          print("classes:", names)
+          expected = ["bear", "deer", "duck", "fox", "parrot", "rabbit",
+                      "raccoon", "red_panda", "squirrel", "tiger", "fire"]
+          assert names == expected, f"unexpected classes: {names}"
+          PY
+
+      - name: Run the surveillance pipeline on the sample image
+        run: python final_demo.py --source assets/test_image.png --no-show --output ci_output.jpg
+
+      - name: Upload annotated output
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-output
+          path: ci_output.jpg

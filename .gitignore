@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# Dataset (too large for git - see docs/TRAINING.md)
+wildlife_fire_dataset/
+datasets/
+data.yaml
+
+# Ultralytics training runs
+runs/
+wildlife_project/
+
+# Generated outputs
+output.jpg
+*.mp4
+*.avi
+
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
