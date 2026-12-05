@@ -71,6 +71,19 @@ jobs:
               assert out.shape[:2] == (1, channels), f"{name}: unexpected output shape {out.shape}"
           PY
 
+      - name: Write model manifest (real byte sizes + SHA-256)
+        # The browser needs the real sizes because GitHub Pages serves the models gzipped,
+        # so Content-Length is the compressed size. The hash also versions the model URLs.
+        run: |
+          python - <<'PY'
+          import hashlib, json, pathlib
+          models = pathlib.Path("_site/models")
+          manifest = {p.name: {"bytes": p.stat().st_size, "sha256": hashlib.sha256(p.read_bytes()).hexdigest()}
+                      for p in sorted(models.glob("*.onnx"))}
+          (models / "manifest.json").write_text(json.dumps(manifest, indent=2))
+          print(json.dumps(manifest, indent=2))
+          PY
+
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

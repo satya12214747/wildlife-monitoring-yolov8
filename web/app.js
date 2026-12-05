@@ -50,21 +50,67 @@ prepCanvas.width = prepCanvas.height = INPUT_SIZE;
 const prepCtx = prepCanvas.getContext("2d", { willReadFrequently: true });
 
 // ------------------------------------------------------------------ model loading
-async function fetchWithProgress(url, onProgress) {
+/**
+ * Download a file as an ArrayBuffer and report progress.
+ *
+ * Content-Length must NOT be used to size the buffer: GitHub Pages gzips .onnx
+ * files on the fly, so Content-Length is the *compressed* size, while the body
+ * stream yields *decompressed* bytes (about 15% more). Chunks are collected and
+ * joined at the end instead. The real size comes from models/manifest.json when
+ * available, and Content-Length is only used as a total for uncompressed responses.
+ */
+async function fetchWithProgress(url, onProgress, expected = null) {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
-  const total = Number(res.headers.get("content-length")) || 0;
-  if (!res.body || !total) { const buf = await res.arrayBuffer(); onProgress(1); return buf; }
-  const reader = res.body.getReader();
-  const out = new Uint8Array(total);
-  let got = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    out.set(value, got); got += value.length;
-    onProgress(got / total);
+  const encoding = (res.headers.get("content-encoding") || "identity").toLowerCase();
+  const headerLength = Number(res.headers.get("content-length")) || 0;
+  const total = expected?.bytes || (encoding === "identity" ? headerLength : 0);
+
+  let buffer;
+  if (!res.body) {
+    buffer = await res.arrayBuffer();
+  } else {
+    const reader = res.body.getReader();
+    const chunks = [];
+    let received = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      received += value.length;
+      if (total) onProgress(Math.min(received / total, 0.99));
+    }
+    const out = new Uint8Array(received);
+    let offset = 0;
+    for (const c of chunks) { out.set(c, offset); offset += c.length; }
+    buffer = out.buffer;
   }
-  return out.buffer;
+
+  if (expected) await verifyDownload(url, buffer, expected);
+  onProgress(1);
+  return buffer;
+}
+
+/** Check a download against its build-time manifest entry (byte size + SHA-256). */
+async function verifyDownload(url, buffer, expected) {
+  if (buffer.byteLength !== expected.bytes) {
+    throw new Error(`${url}: downloaded ${buffer.byteLength} bytes, expected ${expected.bytes}. Please reload the page.`);
+  }
+  if (expected.sha256 && crypto?.subtle) {
+    const digest = await crypto.subtle.digest("SHA-256", buffer);
+    const hex = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+    if (hex !== expected.sha256) throw new Error(`${url}: checksum mismatch. Please reload the page.`);
+  }
+}
+
+/** Build-time model manifest ({file: {bytes, sha256}}); optional, so older deploys still work. */
+async function loadManifest() {
+  try {
+    const res = await fetch("models/manifest.json", { cache: "no-cache" });
+    return res.ok ? await res.json() : {};
+  } catch {
+    return {};
+  }
 }
 
 async function createSession(buffer) {
@@ -89,9 +135,15 @@ async function loadModels() {
   const update = () => { ui.progress.style.width = `${Math.round((pWild * weights.wild + pPerson * weights.person) * 100)}%`; };
 
   ui.loadText.textContent = "Downloading AI models…";
+  const manifest = await loadManifest();
+  // Version the URL by content hash: browsers keep caching a model until it actually changes.
+  const modelUrl = (file) => {
+    const sha = manifest[file]?.sha256;
+    return sha ? `models/${file}?v=${sha.slice(0, 12)}` : `models/${file}`;
+  };
   const [wildBuf, personBuf] = await Promise.all([
-    fetchWithProgress("models/wildlife.onnx", (p) => { pWild = p; update(); }),
-    fetchWithProgress("models/person.onnx", (p) => { pPerson = p; update(); }),
+    fetchWithProgress(modelUrl("wildlife.onnx"), (p) => { pWild = p; update(); }, manifest["wildlife.onnx"]),
+    fetchWithProgress(modelUrl("person.onnx"), (p) => { pPerson = p; update(); }, manifest["person.onnx"]),
   ]);
   ui.loadText.textContent = "Starting inference engine…";
   wildSession = await createSession(wildBuf);
