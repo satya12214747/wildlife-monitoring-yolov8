@@ -4,10 +4,15 @@
 
 **Real-time detection of forest fires, wildlife and intruders from a camera feed, with prioritised alerts.**
 
+[![Live demo](https://img.shields.io/badge/%E2%96%B6%20live%20demo-open%20camera-brightgreen)](https://satya12214747.github.io/wildlife-monitoring-yolov8/)
 [![CI](https://github.com/satya12214747/wildlife-monitoring-yolov8/actions/workflows/ci.yml/badge.svg)](https://github.com/satya12214747/wildlife-monitoring-yolov8/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 ![YOLOv8](https://img.shields.io/badge/model-YOLOv8s-purple)
 ![License](https://img.shields.io/badge/license-MIT-green)
+
+### [▶ Try the live demo: open your camera in the browser](https://satya12214747.github.io/wildlife-monitoring-yolov8/)
+
+<sub>No install needed. Both models run on your device, so the video never leaves it.</sub>
 
 <img src="docs/images/demo_output.jpg" width="720" alt="Annotated output of the surveillance system">
 
@@ -18,6 +23,7 @@
 ## Table of contents
 
 - [Overview](#overview)
+- [Live demo](#live-demo)
 - [Features](#features)
 - [How it works](#how-it-works)
 - [Quick start](#quick-start)
@@ -40,6 +46,18 @@ Forest rangers cannot watch every camera all the time. This project turns any we
 then raises on-screen banners and an audible alarm, ranked by severity.
 
 It combines two YOLOv8 models: a **custom YOLOv8s** model trained on 11 classes (10 animals + fire) and the **pretrained COCO YOLOv8n** model, used only for its `person` class.
+
+## Live demo
+
+**https://satya12214747.github.io/wildlife-monitoring-yolov8/**
+
+Open the link, click **Start camera** and allow camera access. It works on laptops and phones; use **Switch camera** on a phone for the back camera. You can also upload an image or video, or try the sample image.
+
+- **Runs entirely in the browser.** Both models are converted to ONNX and run with [ONNX Runtime Web](https://onnxruntime.ai/docs/tutorials/web/), on WebGPU when available and WebAssembly otherwise. Nothing is uploaded to a server.
+- **Same logic as `final_demo.py`:** 5-frame fire confirmation, dangerous-animal and intrusion alerts, an alarm sound, and adjustable thresholds.
+- **Deployed automatically.** The [`pages.yml`](.github/workflows/pages.yml) workflow exports `weights/*.pt` to ONNX, checks the exported models, and publishes [`web/`](web) to GitHub Pages on every push.
+
+> **No tiger handy?** Point the camera at an animal or fire photo shown on another screen.
 
 ## Features
 
@@ -163,6 +181,7 @@ Two architectures were trained on the same data and compared on the same 1,073-i
 ```
 .
 ├── final_demo.py              # ⭐ Main application: detection, zone logic, alerts
+├── web/                       # Browser live demo (ONNX Runtime Web), deployed to GitHub Pages
 ├── requirements.txt           # Runtime dependencies
 ├── requirements-train.txt     # Extra dependencies for the training notebook
 ├── weights/
@@ -178,7 +197,9 @@ Two architectures were trained on the same data and compared on the same 1,073-i
 │   ├── MODEL_CARD.md          # Data, metrics, per-class results, limitations
 │   ├── TRAINING.md            # How to reproduce training
 │   └── images/                # Charts and screenshots used in the docs
-└── .github/workflows/ci.yml   # CI: installs deps, runs the pipeline on the sample image
+└── .github/workflows/
+    ├── ci.yml                 # CI: installs deps, runs the pipeline on the sample image
+    └── pages.yml              # CD: exports models to ONNX and deploys the live demo
 ```
 
 <details>

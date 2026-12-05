@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI Wildlife &amp; Fire Surveillance: Live Demo</title>
+  <meta name="description" content="Real-time wildlife, forest-fire and intruder detection running entirely in your browser with YOLOv8 and ONNX Runtime Web.">
+  <meta property="og:title" content="AI Wildlife & Fire Surveillance: Live Demo">
+  <meta property="og:description" content="Open your camera and watch YOLOv8 detect wildlife, fire and intruders live, entirely in your browser.">
+  <meta property="og:image" content="demo_output.jpg">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌲</text></svg>">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">🌲🔥 <span>Wildlife &amp; Fire Surveillance</span></div>
+    <nav>
+      <a href="#demo">Live demo</a>
+      <a href="#how">How it works</a>
+      <a href="#results">Results</a>
+      <a class="gh" href="https://github.com/satya12214747/wildlife-monitoring-yolov8" target="_blank" rel="noopener">GitHub ↗</a>
+    </nav>
+  </header>
+
+  <section class="hero">
+    <h1>AI that watches the forest so rangers don't have to.</h1>
+    <p>Real-time detection of <b>fire</b>, <b>10 wildlife species</b> and <b>intruders in a protected zone</b>, with prioritised alerts. It runs 100% in your browser: your camera feed never leaves your device.</p>
+  </section>
+
+  <main id="demo" class="demo">
+    <div class="stage-wrap">
+      <div class="stage" id="stage">
+        <video id="video" playsinline muted></video>
+        <canvas id="canvas"></canvas>
+        <div class="placeholder" id="placeholder">
+          <div class="ph-icon">📷</div>
+          <div id="loadText">Loading AI models…</div>
+          <div class="progress"><div id="progressBar"></div></div>
+          <div class="ph-sub" id="loadSub">about 55 MB, downloaded once and then cached</div>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button id="btnCamera" class="primary" disabled>▶ Start camera</button>
+        <button id="btnSwitch" disabled title="Switch between front and back camera">🔄 Switch camera</button>
+        <button id="btnStop" disabled>■ Stop</button>
+        <label class="btn" id="lblUpload">⬆ Upload image / video<input id="fileInput" type="file" accept="image/*,video/*" hidden></label>
+        <button id="btnSample" disabled>🖼 Try sample</button>
+      </div>
+    </div>
+
+    <aside class="panel">
+      <div class="card status">
+        <div class="row"><span>Status</span><b id="statusText">Loading…</b></div>
+        <div class="row"><span>Engine</span><b id="backendText">-</b></div>
+        <div class="row"><span>Speed</span><b id="fpsText">-</b></div>
+        <div class="row"><span>Animals / people</span><b id="countText">-</b></div>
+      </div>
+
+      <div class="card">
+        <h3>Alerts</h3>
+        <div id="alertBox" class="alert-box"><div class="muted">No alerts yet.</div></div>
+      </div>
+
+      <div class="card">
+        <h3>Settings</h3>
+        <label class="slider">Animal confidence <output id="oConf">0.60</output>
+          <input id="sConf" type="range" min="0.2" max="0.95" step="0.05" value="0.60"></label>
+        <label class="slider">Fire confidence <output id="oFire">0.80</output>
+          <input id="sFire" type="range" min="0.2" max="0.95" step="0.05" value="0.80"></label>
+        <label class="slider">Person confidence <output id="oPerson">0.50</output>
+          <input id="sPerson" type="range" min="0.2" max="0.95" step="0.05" value="0.50"></label>
+        <label class="check"><input id="cZone" type="checkbox" checked> Show protected zone</label>
+        <label class="check"><input id="cSound" type="checkbox" checked> Alarm sound</label>
+      </div>
+
+      <div class="card legend">
+        <h3>Legend</h3>
+        <div><i style="background:#e53935"></i> Fire / intruder in zone</div>
+        <div><i style="background:#fb8c00"></i> Dangerous animal (tiger, bear)</div>
+        <div><i style="background:#43a047"></i> Other wildlife</div>
+        <div><i style="background:#1e88e5"></i> Person outside zone</div>
+      </div>
+    </aside>
+  </main>
+
+  <section id="how" class="section">
+    <h2>How it works</h2>
+    <div class="steps">
+      <div class="step"><span>1</span><h4>Capture</h4><p>Frames from your camera, an uploaded image or a video are resized to 416 × 416.</p></div>
+      <div class="step"><span>2</span><h4>Detect</h4><p>A custom <b>YOLOv8s</b> spots 10 animals and fire, while a COCO <b>YOLOv8n</b> finds people. Both run with ONNX Runtime Web (WebGPU or WebAssembly).</p></div>
+      <div class="step"><span>3</span><h4>Reason</h4><p>Fire must persist for <b>5 consecutive frames</b>. Tigers and bears are flagged. A person whose centre is inside the red zone counts as an intruder.</p></div>
+      <div class="step"><span>4</span><h4>Alert</h4><p>Banners are ranked <b>Fire → Dangerous animal → Intrusion</b>, plus an alarm with a 5 s cooldown.</p></div>
+    </div>
+    <p class="classes">Classes: <code>bear</code> <code>deer</code> <code>duck</code> <code>fox</code> <code>parrot</code> <code>rabbit</code> <code>raccoon</code> <code>red_panda</code> <code>squirrel</code> <code>tiger</code> <code>fire</code> + <code>person</code></p>
+    <p class="tip">💡 <b>Tip:</b> no tiger in your room? Point the camera at a photo of an animal or a fire on another screen.</p>
+  </section>
+
+  <section id="results" class="section">
+    <h2>Model results</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Model</th><th>Precision</th><th>Recall</th><th>mAP@0.5</th><th>mAP@0.5:0.95</th><th>Size</th></tr></thead>
+        <tbody>
+          <tr><td>YOLOv8n</td><td>0.966</td><td>0.939</td><td>0.984</td><td>0.983</td><td>6 MB</td></tr>
+          <tr class="win"><td>YOLOv8s ✅ (used here)</td><td>0.979</td><td>0.967</td><td>0.992</td><td>0.992</td><td>22 MB</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="muted small">Validation set of 1,073 images. The training labels cover the whole image, so the model is strongest at telling <i>what</i> is in view and boxes tend to cover most of the frame. See the <a href="https://github.com/satya12214747/wildlife-monitoring-yolov8/blob/main/docs/MODEL_CARD.md" target="_blank" rel="noopener">model card</a> for the full analysis.</p>
+    <img class="chart" src="training_curves.png" alt="YOLOv8s training curves" loading="lazy">
+  </section>
+
+  <footer>
+    Built by <a href="https://github.com/satya12214747" target="_blank" rel="noopener">satya12214747</a> ·
+    <a href="https://github.com/satya12214747/wildlife-monitoring-yolov8" target="_blank" rel="noopener">Source code</a> ·
+    YOLOv8 · ONNX Runtime Web · MIT License
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.webgpu.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

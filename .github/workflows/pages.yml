@@ -1,0 +1,87 @@
+name: Deploy live demo
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "web/**"
+      - "weights/**"
+      - "assets/**"
+      - "docs/images/**"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Export models and build site
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install system libraries for OpenCV
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgl1 libglib2.0-0
+
+      - name: Install export toolchain (CPU)
+        run: |
+          pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements.txt onnx onnxslim onnxruntime
+
+      - name: Assemble static site
+        run: |
+          mkdir -p _site/models
+          cp web/* _site/
+          cp assets/alert.mp3 _site/alert.mp3
+          cp assets/test_image.png _site/sample.png
+          cp docs/images/training_curves.png docs/images/demo_output.jpg _site/
+
+      - name: Export YOLO weights to ONNX (416 px)
+        run: |
+          python - <<'PY'
+          import shutil
+          from ultralytics import YOLO
+          for src, dst in [("weights/best.pt", "wildlife"), ("weights/yolov8n.pt", "person")]:
+              path = YOLO(src).export(format="onnx", imgsz=416, opset=12, simplify=True, dynamic=False)
+              shutil.copy(path, f"_site/models/{dst}.onnx")
+          PY
+          ls -lh _site/models
+
+      - name: Verify the ONNX models
+        run: |
+          python - <<'PY'
+          import numpy as np, onnxruntime as ort
+          for name, channels in [("wildlife", 15), ("person", 84)]:
+              s = ort.InferenceSession(f"_site/models/{name}.onnx", providers=["CPUExecutionProvider"])
+              out = s.run(None, {s.get_inputs()[0].name: np.zeros((1, 3, 416, 416), np.float32)})[0]
+              print(name, out.shape)
+              assert out.shape[:2] == (1, channels), f"{name}: unexpected output shape {out.shape}"
+          PY
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    name: Publish to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
